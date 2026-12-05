@@ -1,0 +1,225 @@
+name: Orbit-SAI Zero-Click Auto-Bootstrap
+
+on:
+  push:
+    paths:
+      - ".github/workflows/bootstrap_orbit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap-entire-repo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate Orbit-SAI v2.0 Modular Architecture
+        run: |
+          python - << 'EOF'
+          from pathlib import Path
+
+          files = {
+              "requirements.txt": "pydantic>=2.0.0\n",
+              ".gitignore": "__pycache__/\n*.py[cod]\n.pytest_cache/\nflagship_builds/\nevidence_vault/\norbit_skills.json\n.env\n",
+              "README.md": "# ORBIT-SAI v2.0 :: Flagship Hardened & Gemini-Integrated Autonomous Engine\n\nZero-bloat cloud-native L4/L5 multi-agent swarm governed by Portal Clearance Tokens, Universal 6-Brick KPI Gates, Orbit Hall Tribunal Seals, and SHA-256 Evidence Chains.\n",
+              "orbit_core/contracts.py": '''import uuid
+          from enum import Enum
+          from typing import Dict, List, Optional
+          from pydantic import BaseModel, Field
+
+          class PortalID(str, Enum):
+              PORTAL_1_SYNTHESIS = "PORTAL-1 :: SYNTHESIS CLEARANCE"
+              PORTAL_2_SANDBOX = "PORTAL-2 :: REALITY SANDBOX GATE"
+              PORTAL_3_L5_FORGE = "PORTAL-3 :: L5 SKILL CRYSTALLIZATION"
+
+          class CognitiveStage(str, Enum):
+              STAGE_1_INTAKE = "1. TASK INTAKE"
+              STAGE_2_ANALYSIS = "2. ANALYSIS"
+              STAGE_3_CONTROLLER = "3. TASK CONTROLLER"
+              STAGE_4_PROVIDER = "4. TASK PROVIDER"
+              ORBIT_HALL = "ORBIT HALL :: MANDATORY TRIBUNAL"
+              CERTIFIED_END = "FLAGSHIP END :: L5 CERTIFIED"
+
+          class ComputeTier(str, Enum):
+              SYSTEM_1 = "[SYS-1 INSTANT]"
+              SYSTEM_2 = "[SYS-2 DEEP SAI]"
+
+          class ClearanceToken(BaseModel):
+              token_id: str = Field(default_factory=lambda: f"tok_{uuid.uuid4().hex[:10]}")
+              portal: PortalID
+              granted_to: str
+              approved: bool
+              policy_hash: str
+              denial_reasons: List[str] = Field(default_factory=list)
+
+              def verify(self, expected_portal: PortalID) -> bool:
+                  return self.approved and self.portal == expected_portal and len(self.policy_hash) == 16
+
+          class HallCertificationSeal(BaseModel):
+              seal_id: str = Field(default_factory=lambda: f"hall_{uuid.uuid4().hex[:10]}")
+              certified_components: List[str]
+              aggregate_score: float
+              hall_cycles_used: int
+              seal_hash: str
+              certified: bool
+
+          class OrbitHallMandate(BaseModel):
+              mandate_id: str = Field(default_factory=lambda: uuid.uuid4().hex[:8])
+              assigned_agent: str
+              failure_reasons: List[str]
+              injected_dependencies: List[str]
+              required_invariants: List[str]
+              hall_pass_count: int = 1
+
+          class GovernanceReport(BaseModel):
+              approved: bool
+              violations: List[str] = Field(default_factory=list)
+              assertion_count: int = 0
+              has_type_hints: bool = False
+              has_docstrings: bool = False
+
+          class ExecutionResult(BaseModel):
+              exit_code: int
+              stdout: str
+              stderr: str
+              duration_ms: float
+              timed_out: bool = False
+
+              @property
+              def success(self) -> bool:
+                  return self.exit_code == 0 and not self.timed_out
+
+          class OchState(BaseModel):
+              task_id: str = Field(default_factory=lambda: uuid.uuid4().hex[:12])
+              objective: str
+              target_score: float = 0.95
+              current_stage: CognitiveStage = CognitiveStage.STAGE_1_INTAKE
+              compute_tier: ComputeTier = ComputeTier.SYSTEM_1
+              controller_budget: int = 4
+              iteration: int = 0
+              analysis_brief: List[str] = Field(default_factory=list)
+              recalled_skills: List[Dict[str, object]] = Field(default_factory=list)
+              active_clearances: Dict[str, ClearanceToken] = Field(default_factory=dict)
+              generated_code: str = ""
+              output_score: float = 0.0
+              critique_history: List[str] = Field(default_factory=list)
+              hall_mandates: List[OrbitHallMandate] = Field(default_factory=list)
+              exported_path: Optional[str] = None
+              status: str = "INITIALIZED"
+          ''',
+              "orbit_core/telemetry.py": '''import re
+          import textwrap
+          from typing import List
+
+          class Theme:
+              CYAN = "\\033[96m"
+              PURPLE = "\\033[95m"
+              BLUE = "\\033[94m"
+              YELLOW = "\\033[93m"
+              GREEN = "\\033[92m"
+              RED = "\\033[91m"
+              BOLD = "\\033[1m"
+              RESET = "\\033[0m"
+
+          class OrbitHUD:
+              WIDTH = 84
+              _ANSI_RE = re.compile(r"\\x1b\\[[0-9;]*m")
+
+              @classmethod
+              def _visible_len(cls, text: str) -> int:
+                  return len(cls._ANSI_RE.sub("", text))
+
+              @classmethod
+              def _pad(cls, text: str, width: int) -> str:
+                  return text + (" " * max(0, width - cls._visible_len(text)))
+
+              @classmethod
+              def box(cls, title: str, lines: List[str], color: str = Theme.CYAN):
+                  inner = cls.WIDTH - 4
+                  print(f"\\n{color}{Theme.BOLD}╔{'═' * (cls.WIDTH - 2)}╗{Theme.RESET}")
+                  print(f"{color}{Theme.BOLD}║ {cls._pad(title, inner)} ║{Theme.RESET}")
+                  print(f"{color}╟{'─' * (cls.WIDTH - 2)}╢{Theme.RESET}")
+                  for raw in lines:
+                      for seg in (raw.splitlines() or [""]):
+                          wrapped = textwrap.wrap(seg, width=inner) if cls._visible_len(seg) > inner else [seg]
+                          for w in wrapped:
+                              print(f"{color}║{Theme.RESET} {cls._pad(w, inner)} {color}║{Theme.RESET}")
+                  print(f"{color}{Theme.BOLD}╚{'═' * (cls.WIDTH - 2)}╝{Theme.RESET}")
+
+              @classmethod
+              def card(cls, icon: str, heading: str, color: str, body: str, badge: str = ""):
+                  inner = cls.WIDTH - 4
+                  b_str = f"[{badge}]" if badge else ""
+                  header = f"─ {icon} {heading} "
+                  fill = max(1, cls.WIDTH - 2 - len(header) - len(b_str))
+                  print(f"{color}{Theme.BOLD}┌{header}{'─' * fill}{b_str}┐{Theme.RESET}")
+                  for raw in body.splitlines():
+                      wrapped = textwrap.wrap(raw, width=inner) if len(raw) > inner else [raw]
+                      for w in wrapped:
+                          print(f"{color}│{Theme.RESET} {w:<{inner}} {color}│{Theme.RESET}")
+                  print(f"{color}└{'─' * (cls.WIDTH - 2)}┘{Theme.RESET}")
+          ''',
+              "orbit_core/evidence.py": '''import hashlib
+          import json
+          import time
+          from pathlib import Path
+          from typing import Any, Dict, List, Optional
+          from pydantic import BaseModel, Field
+
+          class EvidenceRecord(BaseModel):
+              seq: int
+              stage: str
+              actor: str
+              claim: str
+              proof_payload: Dict[str, Any]
+              prev_hash: str
+              record_hash: str
+              timestamp: float = Field(default_factory=time.time)
+
+          class EvidenceBundle(BaseModel):
+              task_id: str
+              objective: str
+              records: List[EvidenceRecord] = Field(default_factory=list)
+              merkle_root: str = "0" * 24
+              chain_valid: bool = True
+
+          class EvidenceEngine:
+              def __init__(self, task_id: str, objective: str, vault_dir: str = "evidence_vault"):
+                  self.vault_dir = Path(vault_dir)
+                  self.bundle = EvidenceBundle(task_id=task_id, objective=objective)
+
+              @staticmethod
+              def _compute_hash(seq: int, stage: str, actor: str, claim: str, payload: Dict[str, Any], prev_hash: str) -> str:
+                  canonical = json.dumps(
+                      {"seq": seq, "stage": stage, "actor": actor, "claim": claim, "proof_payload": payload, "prev_hash": prev_hash},
+                      sort_keys=True, default=str,
+                  )
+                  return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
+
+              def record(self, stage: str, actor: str, claim: str, proof_payload: Dict[str, Any]) -> EvidenceRecord:
+                  seq = len(self.bundle.records) + 1
+                  prev_hash = self.bundle.records[-1].record_hash if self.bundle.records else ("0" * 24)
+                  rec_hash = self._compute_hash(seq, stage, actor, claim, proof_payload, prev_hash)
+                  entry = EvidenceRecord(
+                      seq=seq, stage=stage, actor=actor, claim=claim,
+                      proof_payload=proof_payload, prev_hash=prev_hash, record_hash=rec_hash,
+                  )
+                  self.bundle.records.append(entry)
+                  combined = "".join(r.record_hash for r in self.bundle.records)
+                  self.bundle.merkle_root = hashlib.sha256(combined.encode("utf-8")).hexdigest()[:24]
+                  return entry
+
+              def verify_integrity(self) -> bool:
+                  expected_prev = "0" * 24
+                  for idx, rec in enumerate(self.bundle.records, start=1):
+                      if rec.seq != idx or rec.prev_hash != expected_prev:
+                          self.bundle.chain_valid = False
+                          return False
